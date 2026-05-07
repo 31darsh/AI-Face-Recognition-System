@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FaceID Pro — AI Face Recognition System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- SPLASH SCREEN -->
+<div id="splash">
+  <div class="splash-inner">
+    <div class="splash-icon">◈</div>
+    <div class="splash-title">NeoEmbedded</div>
+    <div class="splash-sub">AI Face Recognition & Identity System</div>
+    <div class="splash-bar"><div id="splashProgress"></div></div>
+    <div class="splash-status" id="splashStatus">Loading face-api.js models...</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="hidden">
+
+  <!-- SIDEBAR NAV -->
+  <aside id="sidebar">
+    <div class="brand">
+      <span class="brand-icon">◈</span>
+      <span class="brand-name">Neo<span class="brand-accent">Embed</span></span>
+    </div>
+
+    <nav>
+      <button class="nav-btn active" data-page="recognize" onclick="showPage('recognize')">
+        <span class="nav-icon">⬡</span> Live Recognize
+      </button>
+      <button class="nav-btn" data-page="enroll" onclick="showPage('enroll')">
+        <span class="nav-icon">⊕</span> Enroll Person
+      </button>
+      <button class="nav-btn" data-page="database" onclick="showPage('database')">
+        <span class="nav-icon">▦</span> Identity Database
+      </button>
+      <button class="nav-btn" data-page="alerts" onclick="showPage('alerts')">
+        <span class="nav-icon">◉</span> Alerts Log
+        <span class="nav-badge" id="alertBadge">0</span>
+      </button>
+      <button class="nav-btn" data-page="about" onclick="showPage('about')">
+        <span class="nav-icon">◎</span> About & Docs
+      </button>
+    </nav>
+
+    <div class="sidebar-stats">
+      <div class="ss-row"><span>Enrolled</span><span id="sbEnrolled">0</span></div>
+      <div class="ss-row"><span>Detections</span><span id="sbDetections">0</span></div>
+      <div class="ss-row"><span>Unknowns</span><span id="sbUnknowns">0</span></div>
+    </div>
+
+    <div class="model-status">
+      <div class="ms-dot" id="modelDot"></div>
+      <span id="modelStatusTxt">Loading...</span>
+    </div>
+  </aside>
+
+  <!-- CONTENT AREA -->
+  <main id="content">
+
+    <!-- ===== PAGE: RECOGNIZE ===== -->
+    <div class="page active" id="page-recognize">
+      <div class="page-header">
+        <h1>Live Face Recognition</h1>
+        <p class="page-sub">Real-time AI detection — known faces show identity cards, unknown faces trigger alerts</p>
+      </div>
+
+      <div class="recognize-layout">
+        <!-- Camera Feed -->
+        <div class="camera-panel">
+          <div class="cam-frame" id="camFrame">
+            <video id="videoEl" autoplay playsinline muted></video>
+            <canvas id="canvasEl"></canvas>
+            <div class="cam-overlay" id="camOverlay">
+              <div class="cam-overlay-icon">⬡</div>
+              <p>Click Start to activate camera</p>
+            </div>
+            <div class="scan-line" id="scanLine"></div>
+          </div>
+
+          <div class="cam-controls">
+            <button class="btn-primary" id="camBtn" onclick="toggleCamera()">▶ Start Camera</button>
+            <div class="cam-meta">
+              <span class="meta-pill" id="fpsLabel">FPS: —</span>
+              <span class="meta-pill" id="facesLabel">Faces: 0</span>
+              <span class="meta-pill live-pill" id="livePill">● OFF</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Detection Panel -->
+        <div class="detection-panel">
+          <div class="dp-header">Detection Results</div>
+          <div id="detectionCards">
+            <div class="empty-state">
+              <div style="font-size:32px">⬡</div>
+              <p>No faces detected yet.<br/>Start the camera and show your face.</p>
+            </div>
+          </div>
+
+          <!-- Recent Detections Timeline -->
+          <div class="dp-header" style="margin-top:20px">Recent Activity</div>
+          <div id="recentLog" class="recent-log"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: ENROLL ===== -->
+    <div class="page" id="page-enroll">
+      <div class="page-header">
+        <h1>Enroll New Person</h1>
+        <p class="page-sub">Add a person's identity with photo + details. The AI will learn their face for recognition.</p>
+      </div>
+
+      <div class="enroll-layout">
+        <!-- Photo Capture -->
+        <div class="enroll-photo-panel">
+          <div class="photo-preview-wrap" id="photoPreviewWrap">
+            <img id="photoPreview" src="" alt="Preview"/>
+            <div class="photo-placeholder" id="photoPlaceholder">
+              <div style="font-size:40px">👤</div>
+              <p>No photo selected</p>
+            </div>
+          </div>
+
+          <div class="photo-actions">
+            <button class="btn-secondary" onclick="openWebcamCapture()">📷 Capture from Webcam</button>
+            <button class="btn-secondary" onclick="document.getElementById('fileInput').click()">📁 Upload Photo</button>
+            <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="loadUploadedPhoto(event)"/>
+          </div>
+
+          <!-- Webcam capture modal -->
+          <div id="captureModal" class="capture-modal hidden">
+            <div class="capture-modal-inner">
+              <div class="capture-title">Capture Face Photo</div>
+              <div class="capture-cam-wrap">
+                <video id="captureVideo" autoplay playsinline muted></video>
+                <canvas id="captureCanvas" style="display:none"></canvas>
+              </div>
+              <div class="capture-controls">
+                <button class="btn-primary" onclick="snapPhoto()">📸 Snap Photo</button>
+                <button class="btn-ghost" onclick="closeCaptureModal()">Cancel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Details Form -->
+        <div class="enroll-form-panel">
+          <div class="form-grid">
+            <div class="form-group full-width">
+              <label>Full Name *</label>
+              <input type="text" id="fName" placeholder="e.g. John Doe"/>
+            </div>
+            <div class="form-group">
+              <label>Role / Title</label>
+              <input type="text" id="fRole" placeholder="e.g. Engineer, Student"/>
+            </div>
+            <div class="form-group">
+              <label>Department / Group</label>
+              <input type="text" id="fDept" placeholder="e.g. Security, IT"/>
+            </div>
+            <div class="form-group">
+              <label>Employee / ID Number</label>
+              <input type="text" id="fId" placeholder="e.g. EMP-001"/>
+            </div>
+            <div class="form-group">
+              <label>Phone</label>
+              <input type="text" id="fPhone" placeholder="+91 XXXXX XXXXX"/>
+            </div>
+            <div class="form-group full-width">
+              <label>Email</label>
+              <input type="email" id="fEmail" placeholder="name@company.com"/>
+            </div>
+            <div class="form-group full-width">
+              <label>Access Level</label>
+              <select id="fAccess">
+                <option value="guest">Guest</option>
+                <option value="standard">Standard</option>
+                <option value="elevated">Elevated</option>
+                <option value="admin">Admin</option>
+              </select>
+            </div>
+            <div class="form-group full-width">
+              <label>Notes</label>
+              <textarea id="fNotes" rows="2" placeholder="Any additional info..."></textarea>
+            </div>
+          </div>
+
+          <div id="enrollMsg" class="enroll-msg hidden"></div>
+
+          <div class="form-actions">
+            <button class="btn-primary large" onclick="enrollPerson()">⊕ Enroll Person</button>
+            <button class="btn-ghost" onclick="clearEnrollForm()">Clear Form</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: DATABASE ===== -->
+    <div class="page" id="page-database">
+      <div class="page-header">
+        <h1>Identity Database</h1>
+        <p class="page-sub">All enrolled persons. Click a card to view full details or remove.</p>
+      </div>
+
+      <div class="db-toolbar">
+        <input type="text" id="dbSearch" placeholder="🔍 Search by name, role, department..." oninput="filterDB()"/>
+        <div class="db-count">Total: <strong id="dbCount">0</strong> persons</div>
+      </div>
+
+      <div id="dbGrid" class="db-grid">
+        <div class="empty-state">
+          <div style="font-size:32px">▦</div>
+          <p>No persons enrolled yet.<br/>Go to "Enroll Person" to add someone.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: ALERTS ===== -->
+    <div class="page" id="page-alerts">
+      <div class="page-header">
+        <h1>Alerts Log</h1>
+        <p class="page-sub">Unknown face detections and security events are recorded here in real time.</p>
+      </div>
+
+      <div class="alert-toolbar">
+        <button class="btn-ghost small" onclick="clearAlerts()">🗑 Clear All</button>
+        <span id="alertCount" class="alert-count">0 alerts</span>
+      </div>
+
+      <div id="alertsList" class="alerts-list">
+        <div class="empty-state">
+          <div style="font-size:32px">◉</div>
+          <p>No alerts yet.<br/>Unknown faces detected during live recognition will appear here.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== PAGE: ABOUT ===== -->
+    <div class="page" id="page-about">
+      <div class="page-header">
+        <h1>About FaceID Pro</h1>
+        <p class="page-sub">Problem statement, solution architecture, and technical documentation</p>
+      </div>
+
+      <div class="about-layout">
+
+        <div class="about-card problem-card">
+          <div class="about-card-icon">⚠</div>
+          <h2>Problem Statement</h2>
+          <p>Traditional identity verification systems rely on ID cards, PINs, or passwords — all of which can be lost, stolen, shared, or forgotten. In offices, schools, hospitals, and secure facilities, manual attendance and visitor tracking is slow, error-prone, and labor-intensive. Unauthorized access often goes unnoticed until damage is done.</p>
+          <ul>
+            <li>No real-time unknown visitor detection</li>
+            <li>Manual attendance = hours of admin work</li>
+            <li>ID cards can be shared or forged</li>
+            <li>No instant alert for unrecognized persons</li>
+          </ul>
+        </div>
+
+        <div class="about-card solution-card">
+          <div class="about-card-icon">◈</div>
+          <h2>Solution</h2>
+          <p>FaceID Pro uses browser-based AI (face-api.js) to perform real-time face detection and recognition. Faces are enrolled with full identity profiles and the system instantly recognizes them from a live camera feed — no server, no cloud, all processing happens on your device.</p>
+          <ul>
+            <li>✅ Instant face detection with bounding boxes</li>
+            <li>✅ Identity cards shown on match</li>
+            <li>✅ Unknown face alerts with snapshot</li>
+            <li>✅ Full identity database management</li>
+            <li>✅ 100% offline — no data leaves your device</li>
+          </ul>
+        </div>
+
+        <div class="about-card tech-card">
+          <div class="about-card-icon">⬡</div>
+          <h2>AI/ML Technology Stack</h2>
+          <div class="tech-stack">
+            <div class="tech-item">
+              <strong>face-api.js</strong>
+              <span>TensorFlow.js-based face detection + recognition</span>
+            </div>
+            <div class="tech-item">
+              <strong>SSD MobileNet V1</strong>
+              <span>Fast real-time face detection model</span>
+            </div>
+            <div class="tech-item">
+              <strong>FaceNet 128D Embeddings</strong>
+              <span>128-dimensional face descriptor vectors</span>
+            </div>
+            <div class="tech-item">
+              <strong>Euclidean Distance Matching</strong>
+              <span>Compares face embeddings for identity matching</span>
+            </div>
+            <div class="tech-item">
+              <strong>68-point Facial Landmarks</strong>
+              <span>Precise face alignment before recognition</span>
+            </div>
+            <div class="tech-item">
+              <strong>LocalStorage Persistence</strong>
+              <span>All data saved locally in your browser</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="about-card use-card">
+          <div class="about-card-icon">◎</div>
+          <h2>Real-World Use Cases</h2>
+          <div class="use-grid">
+            <div class="use-item">🏢 <strong>Office Security</strong> — Track who enters/exits, flag visitors</div>
+            <div class="use-item">🏫 <strong>School Attendance</strong> — Automated roll call via camera</div>
+            <div class="use-item">🏥 <strong>Hospital Access</strong> — Identify staff, restrict zones</div>
+            <div class="use-item">🔒 <strong>Secure Facilities</strong> — Alert on unauthorized access</div>
+            <div class="use-item">🏪 <strong>Retail</strong> — VIP customer recognition</div>
+            <div class="use-item">🎓 <strong>Exam Halls</strong> — Verify student identity</div>
+          </div>
+        </div>
+
+        <div class="about-card how-card">
+          <div class="about-card-icon">▦</div>
+          <h2>How the AI Works</h2>
+          <div class="how-steps">
+            <div class="how-step"><span class="step-num">01</span><div><strong>Face Detection</strong> — SSD MobileNet scans each video frame for faces</div></div>
+            <div class="how-step"><span class="step-num">02</span><div><strong>Landmark Detection</strong> — 68 key points mapped on each detected face</div></div>
+            <div class="how-step"><span class="step-num">03</span><div><strong>Face Alignment</strong> — Face is normalized using landmarks</div></div>
+            <div class="how-step"><span class="step-num">04</span><div><strong>Descriptor Extraction</strong> — FaceNet generates a 128-number vector</div></div>
+            <div class="how-step"><span class="step-num">05</span><div><strong>Matching</strong> — Vector compared to all enrolled faces using Euclidean distance</div></div>
+            <div class="how-step"><span class="step-num">06</span><div><strong>Decision</strong> — Distance &lt; 0.6 = Known person | &gt; 0.6 = Unknown → Alert!</div></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ALERT TOAST -->
+<div id="alertToast" class="alert-toast hidden">
+  <div class="toast-icon">⚠</div>
+  <div class="toast-body">
+    <div class="toast-title">UNKNOWN PERSON DETECTED</div>
+    <div class="toast-sub" id="toastTime"></div>
+  </div>
+  <button onclick="dismissToast()">✕</button>
+</div>
+
+<!-- PERSON DETAIL MODAL -->
+<div id="personModal" class="modal-backdrop hidden" onclick="closePersonModal(event)">
+  <div class="person-modal">
+    <button class="modal-close" onclick="document.getElementById('personModal').classList.add('hidden')">✕</button>
+    <div id="personModalContent"></div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script defer src="app.js"></script>
+
+</body>
+</html>
